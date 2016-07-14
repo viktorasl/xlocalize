@@ -1,6 +1,7 @@
 require 'xlocalize/webtranslateit'
 require 'colorize'
 require 'nokogiri'
+require 'cfpropertylist'
 
 module Xlocalize
   class Executor
@@ -65,6 +66,61 @@ module Xlocalize
       end
     end
 
+      def raw_xml(filename)
+    
+    
+    data
+  end
+
+    def update_stringsdict(file_name, key, translation_data)
+      begin
+        # Convert ruby hash string to proper object
+        new_translations = JSON.parse translation_data.gsub('=>', ':')
+      rescue JSON::ParserError => e  
+        return 0
+      end 
+
+      begin
+        data = File.new(file_name).read
+      rescue   
+        puts "Plurals: Could not find file #{file_name} ".yellow
+        return 0
+      end 
+
+      data.force_encoding('UTF-8') if data.respond_to?(:force_encoding)
+      file = CFPropertyList::List.new(:data => data)
+      stringsdict = CFPropertyList.native_types(file.value)
+
+      # Get values with this translation key
+      current_values = stringsdict[key]
+      
+      updated_values = 0
+      new_translations.each do |translation_key, value|
+        current_values.each do |key, entry|
+          if entry.is_a?(Hash) # If entry is a hash, this is the actual translation
+            if entry[translation_key] != value
+              updated_values += 1
+              entry[translation_key] = value
+            end
+          end
+        end
+      end
+
+      if updated_values > 0
+        # Write updated stringsdict plist back
+        result = CFPropertyList::List.new
+        result.value = CFPropertyList.guess(stringsdict)
+        result.save(file_name, CFPropertyList::List::FORMAT_XML)
+
+        doc = Nokogiri::XML(open(file_name))
+        pretty_string = doc.to_xml(:indent => 4, :encoding => 'UTF-8')
+        File.open(file_name, 'w') { |file| file.write(pretty_string) }
+      end
+
+      return updated_values
+
+    end
+
     def import(locales)
       locales.each do |locale|
         doc = Nokogiri::XML(open("#{locale}.xliff"))
@@ -84,11 +140,18 @@ module Xlocalize
               name += part
             end
           }
-          
+
+          # We try to look for stringsdict file with the same name as strings file
+          stringsdict_name = name + "dict"
+          updated_plurals = 0
           File.open(name, "w") {|file|
             (node > "body > trans-unit").each {|trans_unit|
               key = trans_unit["id"]
+              
               target = (trans_unit > "target").text
+
+              updated_plurals += update_stringsdict(stringsdict_name, key, target)
+
               note = (trans_unit > "note").text
               note = "(No Commment)" if note.length <= 0
               
@@ -96,6 +159,9 @@ module Xlocalize
               file.write "\"#{key}\" = #{target.inspect};\n\n"
             }
           }
+          if updated_plurals > 0
+            puts "Plurals: updated #{updated_plurals} values in total".green
+          end
 
         }
       end
