@@ -20,6 +20,7 @@ module Xlocalize
         c.option '--target STRING', String, 'Target in the project'
         c.option '--excl_prefix STRING', String, 'Exclude strings having specified prefix'
         c.option '--master_lang STRING', String, 'Master language of the project'
+        c.option '--discard_plurals', 'Remove keys that are already present in the .stringsdict file'
         c.action do |args, options|
           if options.project.nil? or
              options.target.nil? or
@@ -29,7 +30,7 @@ module Xlocalize
           end
 
           wti = WebtranslateIt.new(options.wti_key) if !options.wti_key.nil?
-          Executor.new.export_master(wti, options.project, options.target, options.excl_prefix, options.master_lang)
+          Executor.new.export_master(wti, options.project, options.target, options.excl_prefix, options.master_lang, options.discard_plurals)
         end
       end
 
