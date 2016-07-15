@@ -74,17 +74,21 @@ module Xlocalize
 
     def update_stringsdict(file_name, key, translation_data)
       begin
+        # Ignore everything that doesn't look like ruby hash string
+        unless translation_data.start_with?("{\"")
+          return false
+        end
         # Convert ruby hash string to proper object
         new_translations = JSON.parse translation_data.gsub('=>', ':')
       rescue JSON::ParserError => e  
-        return 0
+        return false
       end 
 
       begin
         data = File.new(file_name).read
       rescue   
-        puts "Plurals: Could not find file #{file_name} ".yellow
-        return 0
+        puts "Plurals: Could not find file #{file_name} for key #{key}".yellow
+        return false
       end 
 
       data.force_encoding('UTF-8') if data.respond_to?(:force_encoding)
@@ -117,8 +121,7 @@ module Xlocalize
         File.open(file_name, 'w') { |file| file.write(pretty_string) }
       end
 
-      return updated_values
-
+      return true
     end
 
     def import(locales)
@@ -143,26 +146,22 @@ module Xlocalize
 
           # We try to look for stringsdict file with the same name as strings file
           stringsdict_name = name + "dict"
-          updated_plurals = 0
           File.open(name, "w") {|file|
             (node > "body > trans-unit").each {|trans_unit|
               key = trans_unit["id"]
               
               target = (trans_unit > "target").text
 
-              updated_plurals += update_stringsdict(stringsdict_name, key, target)
-
-              note = (trans_unit > "note").text
-              note = "(No Commment)" if note.length <= 0
+              stringsdict_found = update_stringsdict(stringsdict_name, key, target)
+              if !stringsdict_found 
+                note = (trans_unit > "note").text
+                note = "(No Commment)" if note.length <= 0
               
-              file.write "/* #{note} */\n"
-              file.write "\"#{key}\" = #{target.inspect};\n\n"
+                file.write "/* #{note} */\n"
+                file.write "\"#{key}\" = #{target.inspect};\n\n"
+              end
             }
           }
-          if updated_plurals > 0
-            puts "Plurals: updated #{updated_plurals} values in total".green
-          end
-
         }
       end
     end
