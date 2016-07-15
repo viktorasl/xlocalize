@@ -19,7 +19,7 @@ Gem::Specification.new do |spec|
   spec.executables   = spec.files.grep(%r{^bin/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
-  spec.add_runtime_dependency 'cfpropertylist'
+  spec.add_runtime_dependency 'CFPropertyList'
   spec.add_runtime_dependency 'nokogiri'
   spec.add_runtime_dependency 'commander'
   spec.add_runtime_dependency 'colorize', '~> 0'
